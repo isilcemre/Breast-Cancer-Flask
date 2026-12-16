@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Tümörü Sınıflandırıcı</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>Meme Tümörü Sınıflandırıcı</h1>
+  <p>İnce iğne aspirasyonu (FNA) görüntüsünden ölçülen hücre çekirdeği özelliklerine göre tümörün
+     iyi huylu mu kötü huylu mu olduğunu tahmin eder. Model: <b>{{ model_name }}</b>
+     (test doğruluğu %{{ '%.1f' % (metrics.test_acc*100) }}, ROC-AUC {{ '%.3f' % metrics.test_auc }}).</p>
+</header>
+
+<main>
+<section class="card">
+  <div class="row-head">
+    <h2>Ölçümleri girin</h2>
+    <div class="samples">
+      Örnek doldur:
+      <button type="button" onclick="fill('iyi')">İyi huylu örnek</button>
+      <button type="button" onclick="fill('kotu')">Kötü huylu örnek</button>
+      <button type="button" class="ghost" onclick="clearForm()">Temizle</button>
+    </div>
+  </div>
+
+  {% if errors %}
+  <div class="alert">
+    <b>Tahmin yapılamadı — lütfen işaretli {{ errors|length }} alanı düzeltin:</b>
+    <ul>{% for msg in errors.values() %}<li>{{ msg }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <form method="post" id="f" novalidate>
+    <div class="grid">
+    {% for name, label, unit in features %}
+      <label class="field {% if name in errors %}bad{% endif %}">
+        <span>{{ label }}{% if unit %} <small>({{ unit }})</small>{% endif %}</span>
+        <input name="{{ name }}" inputmode="decimal" value="{{ form.get(name, '') }}"
+               placeholder="örn. {{ '%.4g' % ranges[name].mean }}">
+        <small class="hint">Veri setinde: {{ '%.4g' % ranges[name].data_min }} – {{ '%.4g' % ranges[name].data_max }}</small>
+        {% if name in errors %}<small class="err">{{ errors[name] }}</small>{% endif %}
+      </label>
+    {% endfor %}
+    </div>
+    <button type="submit" class="primary">Tahmin et</button>
+  </form>
+</section>
+
+{% if result %}
+<section class="card result {{ 'benign' if result.sinif_kodu == 1 else 'malign' }}">
+  <h2>Sonuç: {{ result.sinif }}</h2>
+  <p>Model bu tahminden <b>%{{ result.guven }}</b> emin.</p>
+  <div class="bar"><div class="m" style="width: {{ result.olasilik_kotu_huylu }}%"></div></div>
+  <div class="legend">
+    <span><i class="dot m"></i>Kötü huylu: %{{ result.olasilik_kotu_huylu }}</span>
+    <span><i class="dot b"></i>İyi huylu: %{{ result.olasilik_iyi_huylu }}</span>
+  </div>
+  <p class="note">Bu uygulama bir ders ödevidir; tıbbi teşhis aracı değildir.</p>
+</section>
+{% endif %}
+</main>
+
+<script>
+const SAMPLES = {{ samples|tojson }};
+const NAMES = {{ features|map(attribute=0)|list|tojson }};
+function fill(k){ NAMES.forEach((n,i)=>document.querySelector(`[name="${n}"]`).value = SAMPLES[k][i]); }
+function clearForm(){ NAMES.forEach(n=>document.querySelector(`[name="${n}"]`).value=''); }
+</script>
+</body>
+</html>
